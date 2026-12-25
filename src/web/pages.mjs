@@ -16,14 +16,90 @@ export function renderMessage({ title, message }) {
   return page({ title, body: `<section class="card"><h1>${esc(title)}</h1><p>${esc(message)}</p></section>` });
 }
 
-export function renderHome({ agents }) {
+const badge = (text, tone = '') => `<span class="badge${tone ? ` ${tone}` : ''}">${esc(text)}</span>`;
+
+function nav(current) {
+  const link = (href, label) => (href === current ? `<strong>${label}</strong>` : `<a href="${href}">${label}</a>`);
+  return `<nav>${link('/', 'Agents and jobs')}${link('/chats', 'Chats and permissions')}</nav>`;
+}
+
+function renderJobRows(items) {
+  return items.map((i) => `
+    <div class="row"><div>
+      <strong>${esc(i.name)}</strong>${i.paused ? badge('Paused') : ''}${i.waiting ? badge('Waiting for your answer', 'warn') : ''}
+      <div>${esc(i.schedule)}${i.timezone ? ` (${esc(i.timezone)})` : ''} · <a href="/agents/${esc(i.agent.folder)}">${esc(i.agent.name)}</a></div>
+      <div class="muted">${esc(i.lastRun)}${i.nextRun && !i.schedule.startsWith('Once') ? ` · ${esc(i.nextRun)}` : ''}</div>
+      ${i.failures ? `<div class="warn">${esc(i.failures)}</div>` : ''}
+    </div></div>`).join('');
+}
+
+function renderJobs(jobs) {
+  const recurring = card('Jobs', sectionOr(jobs, (j) => (j.recurring.length
+    ? `${renderJobRows(j.recurring)}<p class="muted">Soonest first. Times are in ${esc(j.timezone)}.</p>`
+    : '<p class="muted">No scheduled jobs.</p>')));
+  if (!jobs.ok || !jobs.data.once.length) return recurring;
+  return `${recurring}<section class="card"><details><summary>One-off reminders (${jobs.data.once.length})</summary>${renderJobRows(jobs.data.once)}</details></section>`;
+}
+
+function overviewLine(agents, jobs) {
+  const running = agents.filter((a) => a.running).length;
+  const parts = [`${pluralize(agents.length, 'agent')}, ${running || 'none'} running now`];
+  if (jobs.ok) {
+    const { recurring, once } = jobs.data;
+    const paused = recurring.filter((j) => j.paused).length;
+    parts.push(`<a href="#jobs">${pluralize(recurring.length, 'job')}</a>${paused ? `, ${paused} paused` : ''}`);
+    parts.push(pluralize(once.length, 'one-off reminder'));
+  }
+  return `<p class="muted">${parts.join(' · ')}</p>`;
+}
+
+export function renderHome({ agents, jobs = null }) {
   const items = agents.map((a) => `
     <a class="card agent" href="/agents/${esc(a.folder)}">
-      <div class="hero">${avatar(a)}<div><strong>${esc(a.name)}</strong>
+      <div class="hero">${avatar(a)}<div><strong>${esc(a.name)}</strong>${a.running ? badge('Running now', 'on') : ''}
       ${a.description ? `<div class="muted">${esc(a.description)}</div>` : ''}
       ${a.lastActive ? `<div class="muted">Last active ${esc(a.lastActive)}</div>` : ''}</div></div>
     </a>`).join('');
-  return page({ title: 'Your agents', body: `<h1>Your agents</h1><div class="grid">${items}</div>` });
+  return page({
+    title: 'Your agents',
+    body: `${jobs ? nav('/') : ''}<h1>Your agents</h1>${jobs ? overviewLine(agents, jobs) : ''}<div class="grid">${items}</div>${jobs ? `<div id="jobs">${renderJobs(jobs)}</div>` : ''}`,
+  });
+}
+
+function renderAnswered(c) {
+  const agents = c.agents.map((a) => `
+    <h3><a href="/agents/${esc(a.folder)}">${esc(a.name)}</a></h3>
+    ${a.chats.map((x) => `<div class="row"><div><strong>${esc(x.name)}</strong>${badge(x.channel)}${x.isGroup ? badge('Group') : ''}<div class="${x.off ? 'warn' : 'muted'}">${esc(x.answers)}</div></div></div>`).join('')}`).join('');
+  return `${agents || '<p class="muted">No agent answers in any chat.</p>'}
+    ${c.noChat.length ? `<p class="muted">No chat of their own: ${esc(c.noChat.join(', '))}.</p>` : ''}
+    ${c.unanswered ? `<p class="muted">${esc(pluralize(c.unanswered, 'other chat'))} known, with no agent answering there.</p>` : ''}`;
+}
+
+function renderReadOnly(r) {
+  return `<p><strong>${esc(r.watched)} of ${esc(r.known)} groups</strong> are read.</p>${r.note ? `<p class="muted">${esc(r.note)}</p>` : ''}`;
+}
+
+const STATES = { on: ['On', 'on'], off: ['Off', ''], unbuilt: ['Not built yet', ''], trial: ['Trial only', 'warn'] };
+
+function renderAutonomy(a) {
+  const on = a.items.filter((i) => i.state === 'on').length;
+  const rows = a.items.map((i) => {
+    const [label, tone] = STATES[i.state] ?? ['Unknown', 'warn'];
+    const facts = [i.state === 'on' ? i.limit : null, i.undo].filter(Boolean).join(' · ');
+    return `<div class="row"><div><strong>${esc(i.name)}</strong>${badge(label, tone)}
+      ${i.detail ? `<div>${esc(i.detail)}</div>` : ''}${facts ? `<div class="muted">${esc(facts)}</div>` : ''}</div></div>`;
+  }).join('');
+  return `<p>${on} of ${a.items.length} are on.${a.note ? ` ${esc(a.note)}` : ''}</p>${rows}<p class="muted">This page only shows the switches. It can't change them.</p>`;
+}
+
+export function renderChats({ answered, readOnly, autonomy }) {
+  return page({
+    title: 'Chats and permissions',
+    body: `${nav('/chats')}<h1>Chats and permissions</h1>
+    ${card('Who answers where', sectionOr(answered, renderAnswered))}
+    ${readOnly ? card('Groups it only reads', sectionOr(readOnly, renderReadOnly)) : ''}
+    ${autonomy ? card('What it may do without asking', sectionOr(autonomy, renderAutonomy)) : ''}`,
+  });
 }
 
 function renderIdentity(p) {

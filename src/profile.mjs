@@ -7,7 +7,7 @@ import { resolveIconPath } from './sources/card.mjs';
 import { lastNMonths } from './sources/usage.mjs';
 import { readFileInside } from './fs-safe.mjs';
 
-async function section(name, agent, log, fn) {
+export async function section(name, agent, log, fn) {
   try {
     return { ok: true, data: await fn() };
   } catch (err) {
@@ -16,7 +16,7 @@ async function section(name, agent, log, fn) {
   }
 }
 
-function agentTimezone(containerConfig, config) {
+export function agentTimezone(containerConfig, config) {
   const tz = containerConfig?.timezone;
   return tz && isValidTimezone(tz) ? tz : config.timezone;
 }
@@ -52,8 +52,11 @@ export async function buildSummary(agent, { config, sources, now = new Date(), l
     log(`[${agent.folder}] config: ${err.message}`);
   }
   let lastActive = null;
+  let running = false;
   try {
-    const latest = sources.nanoclaw.listSessions(agent.id).map((s) => s.lastActive).filter(Boolean).sort().at(-1);
+    const sessions = sources.nanoclaw.listSessions(agent.id);
+    running = sessions.some((s) => s.running);
+    const latest = sessions.map((s) => s.lastActive).filter(Boolean).sort().at(-1);
     lastActive = latest ? formatWhen(latest, { timezone: agentTimezone(containerConfig, config), now }) : null;
   } catch (err) {
     log(`[${agent.folder}] sessions: ${err.message}`);
@@ -65,6 +68,7 @@ export async function buildSummary(agent, { config, sources, now = new Date(), l
     description: card?.description ?? null,
     hasIcon: Boolean(resolveIconPath(info)),
     lastActive,
+    running,
   };
 }
 

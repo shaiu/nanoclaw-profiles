@@ -1,6 +1,6 @@
 {
   "name": "nanoclaw-profiles",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Friendly, read-only agent profile pages for NanoClaw installs",
   "license": "MIT",
   "type": "module",

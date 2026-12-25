@@ -43,6 +43,8 @@ test('formatWhen is relative near today', () => {
 test('humanizeTaskId strips the random suffix', () => {
   assert.equal(humanizeTaskId('proactive-brief-dec7'), 'Proactive brief');
   assert.equal(humanizeTaskId('task-1788667289999-rz1e1r'), 'Unnamed routine');
+  assert.equal(humanizeTaskId('t-4fa2c1'), 'Unnamed routine');
+  assert.equal(humanizeTaskId('t-4fa2c1', 'Unnamed reminder'), 'Unnamed reminder');
 });
 
 test('describeRoutine', () => {

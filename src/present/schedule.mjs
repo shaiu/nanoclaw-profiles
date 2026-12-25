@@ -89,10 +89,10 @@ export function formatWhen(iso, { timezone, now = new Date() }) {
   return `on ${weekday} ${Number(key.slice(8, 10))} ${month} at ${time}`;
 }
 
-export function humanizeTaskId(seriesId) {
+export function humanizeTaskId(seriesId, unnamed = 'Unnamed routine') {
   const id = String(seriesId ?? '');
-  if (/^task-\d+/.test(id) || !id) return 'Unnamed routine';
-  return humanizeSlug(id.replace(/-[0-9a-f]{4}$/i, '')) || 'Unnamed routine';
+  if (/^task-\d+/.test(id) || /^t-[0-9a-f]{6}$/.test(id) || !id) return unnamed;
+  return humanizeSlug(id.replace(/-[0-9a-f]{4}$/i, '')) || unnamed;
 }
 
 export function describeRoutine(row, { timezone, now }) {
