@@ -5,8 +5,9 @@ import { AuthError } from './auth.mjs';
 import { createCache } from './cache.mjs';
 import { resolveViewer } from './identity.mjs';
 import { buildProfile, buildSummary, computeInstallServices } from './profile.mjs';
+import { buildChats, buildJobs } from './overview.mjs';
 import { resolveIconPath } from './sources/card.mjs';
-import { renderHome, renderMessage, renderProfile } from './web/pages.mjs';
+import { renderChats, renderHome, renderMessage, renderProfile } from './web/pages.mjs';
 
 export const SECURITY_HEADERS = {
   'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
@@ -53,9 +54,17 @@ export function createApp({ config, sources, plugins, catalogue, verifier, log =
       return send(req, res, 200, renderMessage({ title: 'No agents yet', message: "You don't have any agents here yet. Ask the person who set this up to add you." }));
     }
 
-    if (url.pathname === '/') {
+    // The jobs, chats and switches cover the whole install, so only an owner gets them; for
+    // anyone else /chats is a 404 like any page that isn't theirs.
+    if (url.pathname === '/' || (url.pathname === '/chats' && viewer.isOwner)) {
       const agents = await Promise.all(viewer.groups.map((g) => cache.get(`summary:${g.id}`, () => buildSummary(g, ctxBase()))));
-      return send(req, res, 200, renderHome({ viewer, agents }));
+      const named = viewer.groups.map((g, i) => ({ id: g.id, folder: g.folder, name: agents[i].name }));
+      if (url.pathname === '/chats') {
+        const chats = await cache.get('chats', () => buildChats(named, ctxBase()));
+        return send(req, res, 200, renderChats(chats));
+      }
+      const jobs = viewer.isOwner ? await cache.get('jobs', () => buildJobs(named, ctxBase())) : null;
+      return send(req, res, 200, renderHome({ viewer, agents, jobs }));
     }
 
     const m = /^\/agents\/([A-Za-z0-9._-]+)(\/icon)?\/?$/.exec(url.pathname);

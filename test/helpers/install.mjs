@@ -9,6 +9,8 @@ CREATE TABLE users (id TEXT PRIMARY KEY, kind TEXT NOT NULL, display_name TEXT, 
 CREATE TABLE user_roles (user_id TEXT NOT NULL, role TEXT NOT NULL, agent_group_id TEXT, granted_by TEXT, granted_at TEXT NOT NULL, PRIMARY KEY (user_id, role, agent_group_id));
 CREATE TABLE agent_group_members (user_id TEXT NOT NULL, agent_group_id TEXT NOT NULL, added_by TEXT, added_at TEXT NOT NULL, PRIMARY KEY (user_id, agent_group_id));
 CREATE TABLE sessions (id TEXT PRIMARY KEY, agent_group_id TEXT NOT NULL, messaging_group_id TEXT, thread_id TEXT, agent_provider TEXT, status TEXT DEFAULT 'active', container_status TEXT DEFAULT 'stopped', last_active TEXT, created_at TEXT NOT NULL);
+CREATE TABLE messaging_groups (id TEXT PRIMARY KEY, channel_type TEXT NOT NULL, platform_id TEXT NOT NULL, instance TEXT NOT NULL, name TEXT, is_group INTEGER DEFAULT 0, unknown_sender_policy TEXT NOT NULL DEFAULT 'strict', created_at TEXT NOT NULL, denied_at TEXT, detached_at TEXT, UNIQUE(channel_type, platform_id, instance));
+CREATE TABLE messaging_group_agents (id TEXT PRIMARY KEY, messaging_group_id TEXT NOT NULL, agent_group_id TEXT NOT NULL, engage_mode TEXT NOT NULL DEFAULT 'mention', engage_pattern TEXT, sender_scope TEXT NOT NULL DEFAULT 'all', ignored_message_policy TEXT NOT NULL DEFAULT 'drop', session_mode TEXT DEFAULT 'shared', priority INTEGER DEFAULT 0, threads INTEGER, created_at TEXT NOT NULL, UNIQUE(messaging_group_id, agent_group_id));
 CREATE TABLE container_configs (agent_group_id TEXT PRIMARY KEY, provider TEXT, model TEXT, effort TEXT, image_tag TEXT, assistant_name TEXT, max_messages_per_prompt INTEGER, skills TEXT NOT NULL DEFAULT '"all"', mcp_servers TEXT NOT NULL DEFAULT '{}', packages_apt TEXT NOT NULL DEFAULT '[]', packages_npm TEXT NOT NULL DEFAULT '[]', additional_mounts TEXT NOT NULL DEFAULT '[]', updated_at TEXT NOT NULL, cli_scope TEXT NOT NULL DEFAULT 'group', timezone TEXT);
 `;
 
@@ -50,8 +52,18 @@ export function createInstall() {
       db.prepare('INSERT INTO agent_group_members (user_id, agent_group_id, added_at) VALUES (?, ?, ?)').run(userId, agentGroupId, NOW);
       return install;
     },
-    addSession({ id, agentGroupId, lastActive }) {
-      db.prepare('INSERT INTO sessions (id, agent_group_id, last_active, created_at) VALUES (?, ?, ?, ?)').run(id, agentGroupId, lastActive, NOW);
+    addChat({ id, channel = 'whatsapp', platformId, name = null, isGroup = true, deniedAt = null, detachedAt = null }) {
+      db.prepare('INSERT INTO messaging_groups (id, channel_type, platform_id, instance, name, is_group, created_at, denied_at, detached_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(id, channel, platformId, channel, name, isGroup ? 1 : 0, NOW, deniedAt, detachedAt);
+      return install;
+    },
+    wire(chatId, agentGroupId, { mode = 'mention', pattern = null, senderScope = 'all', ignored = 'drop' } = {}) {
+      db.prepare('INSERT INTO messaging_group_agents (id, messaging_group_id, agent_group_id, engage_mode, engage_pattern, sender_scope, ignored_message_policy, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(`${chatId}:${agentGroupId}`, chatId, agentGroupId, mode, pattern, senderScope, ignored, NOW);
+      return install;
+    },
+    addSession({ id, agentGroupId, lastActive, containerStatus = 'stopped' }) {
+      db.prepare('INSERT INTO sessions (id, agent_group_id, last_active, container_status, created_at) VALUES (?, ?, ?, ?, ?)').run(id, agentGroupId, lastActive, containerStatus, NOW);
       const sdir = path.join(install.sessionsDir, agentGroupId, id);
       fs.mkdirSync(sdir, { recursive: true });
       const inbound = new DatabaseSync(path.join(sdir, 'inbound.db'));

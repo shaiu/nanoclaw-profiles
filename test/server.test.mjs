@@ -112,6 +112,18 @@ test('unknown email gets the no-agents page', async () => {
   assert.ok((await res.text()).includes('No agents yet'));
 });
 
+test('jobs and /chats are for the owner only', async () => {
+  const owner = await (await get('/', 'owner@x.com')).text();
+  assert.ok(owner.includes('<h2>Jobs</h2>') && owner.includes("Couldn't load right now"), 'ncl is /bin/false here, and the page says so');
+  const chats = await get('/chats', 'owner@x.com');
+  assert.equal(chats.status, 200);
+  assert.ok((await chats.text()).includes('Who answers where'));
+  const spouse = await (await get('/', 'spouse@x.com')).text();
+  assert.ok(!spouse.includes('<h2>Jobs</h2>') && !spouse.includes('/chats'));
+  assert.equal((await get('/chats', 'spouse@x.com')).status, 404);
+  assert.equal((await get('/chats')).status, 403);
+});
+
 test('POST is 405, unknown path is 404', async () => {
   assert.equal((await get('/', 'owner@x.com', { method: 'POST' })).status, 405);
   assert.equal((await get('/nope', 'owner@x.com')).status, 404);

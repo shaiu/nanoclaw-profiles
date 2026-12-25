@@ -37,6 +37,10 @@ function withTimeout(promise, ms) {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
+export function hasHook(plugins, hook) {
+  return plugins.some((p) => typeof p[hook] === 'function');
+}
+
 export async function callHook(plugins, hook, args, { timeoutMs = 5000, log = () => {} } = {}) {
   for (const p of plugins) {
     if (typeof p[hook] !== 'function') continue;

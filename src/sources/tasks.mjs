@@ -26,20 +26,30 @@ export function createTaskSource({ ncl, groupsDir, execFileImpl = execFile, time
       });
     });
 
+  const list = async (args) => {
+    const frame = await run(['tasks', 'list', ...args, '--json']);
+    if (!frame?.ok) throw new Error(`ncl tasks list failed: ${frame?.error?.message ?? 'unknown error'}`);
+    return frame.data ?? [];
+  };
+  const pick = (row) => ({
+    series_id: row.series_id,
+    status: row.status,
+    schedule: row.schedule,
+    runs: row.runs ?? 0,
+    failed_runs: row.failed_runs ?? 0,
+    last_run: row.last_run ?? null,
+    next_run: row.next_run ?? null,
+  });
+
   return {
     async listForGroup(agentGroupId, folder) {
-      const frame = await run(['tasks', 'list', '--group', agentGroupId, '--json']);
-      if (!frame?.ok) throw new Error(`ncl tasks list failed: ${frame?.error?.message ?? 'unknown error'}`);
-      return (frame.data ?? []).map((row) => ({
-        series_id: row.series_id,
-        status: row.status,
-        schedule: row.schedule,
-        runs: row.runs ?? 0,
-        failed_runs: row.failed_runs ?? 0,
-        last_run: row.last_run ?? null,
-        next_run: row.next_run ?? null,
-        lastLog: lastLogLine(groupsDir, folder, row.log),
-      }));
+      return (await list(['--group', agentGroupId])).map((row) => ({ ...pick(row), lastLog: lastLogLine(groupsDir, folder, row.log) }));
+    },
+    // Every agent's tasks in one `ncl` call: each call starts a Node process on the host, so
+    // one per agent would be a dozen at once. No prompt, no log line and no question text:
+    // `waiting` only says that the task has a question open.
+    async listAll() {
+      return (await list([])).map((row) => ({ ...pick(row), agentGroupId: row.agent_group_id, waiting: Boolean(row.waiting_on) }));
     },
   };
 }

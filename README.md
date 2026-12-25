@@ -15,6 +15,17 @@ Each agent's page shows four sections:
   Markdown, plus its other memory files, each listed by title, type and
   description only — never the body of those other files.
 
+Owners also get an overview of the whole install:
+
+- **Agents and jobs** (the front page) — every agent, which ones are running
+  now, every scheduled job in one list (soonest first) with failed runs
+  marked, and one-off reminders folded up below.
+- **Chats and permissions** (`/chats`) — which agent answers in which chat and
+  when, plus, if a plugin provides them, the groups that are only read and the
+  things the install may do without asking. It shows switches; it can't change
+  them. Phone numbers and group addresses never reach the page: a chat with no
+  saved name reads "Direct chat" or "Group with no saved name".
+
 Owners (and, if enabled, other members) additionally see an estimated
 **Cost** section. Owners alone see a **For the owner** section with the
 agent's full instructions.
@@ -24,6 +35,7 @@ agent's full instructions.
 - A NanoClaw v2 install. Most data comes from reading its SQLite database,
   group folders and Claude transcript files directly. The **Routines**
   section is the exception: it runs `ncl tasks list --group <id> --json`
+  (and the owner's front page runs `ncl tasks list --json` once for all agents)
   (`bin/ncl` inside the NanoClaw install, which shells out to
   `pnpm exec tsx …` over NanoClaw's local socket), so the NanoClaw service
   itself must be running, and `pnpm` must be on the **PATH of the account
@@ -150,6 +162,10 @@ is an object with a `name` and any of these optional hooks:
 - `cost` and `activity` may be async, and each gets a 5-second timeout; a
   hook that throws or is still pending after 5 seconds is treated as if it
   returned nothing.
+- `watchedChats` and `autonomy` fill the owner's `/chats` page. They take no
+  arguments, may be async, and share the 5-second limit. Without the hook the
+  section is left out; a hook that fails shows "Couldn't load right now", never
+  a zero.
 
 ```js
 export default {
@@ -164,6 +180,14 @@ export default {
   },
   async activity(agent, { days, timezone }) {
     // Add per-service tool-usage counts to the Recent activity section.
+  },
+  async watchedChats() {
+    // Groups that are read but not answered in. Counts only, never names.
+    return { watched: 3, known: 40, note: 'Read for dates and things to do.' };
+  },
+  async autonomy() {
+    // What the install does by itself. state: 'on' | 'off' | 'trial' | 'unbuilt'.
+    return { items: [{ name: 'Hold a time', detail: '…', state: 'on', limit: 'up to 10 a day', undo: 'Can be undone' }] };
   },
 };
 ```

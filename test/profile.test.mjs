@@ -147,5 +147,5 @@ test('install services exclude hiddenGroups folders', () => {
 
 test('summary', async () => {
   const s = await buildSummary(home, { ...base, viewer: { isOwner: false } });
-  assert.deepEqual(s, { folder: 'home', name: 'Home', emoji: '🏠', description: 'Runs the house', hasIcon: false, lastActive: 'today at 12:00' });
+  assert.deepEqual(s, { folder: 'home', name: 'Home', emoji: '🏠', description: 'Runs the house', hasIcon: false, running: false, lastActive: 'today at 12:00' });
 });
