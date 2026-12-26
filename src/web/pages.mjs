@@ -20,7 +20,7 @@ const badge = (text, tone = '') => `<span class="badge${tone ? ` ${tone}` : ''}"
 
 function nav(current) {
   const link = (href, label) => (href === current ? `<strong>${label}</strong>` : `<a href="${href}">${label}</a>`);
-  return `<nav>${link('/', 'Agents and jobs')}${link('/chats', 'Chats and permissions')}</nav>`;
+  return `<nav>${link('/', 'Agents and jobs')}${link('/chats', 'Chats and permissions')}${link('/connectors', 'Connectors and skills')}</nav>`;
 }
 
 function renderJobRows(items) {
@@ -104,6 +104,45 @@ export function renderChats({ answered, readOnly, autonomy }) {
     ${card('Who answers where', sectionOr(answered, renderAnswered))}
     ${readOnly ? card('Groups it only reads', sectionOr(readOnly, renderReadOnly)) : ''}
     ${autonomy ? card('What it may do without asking', sectionOr(autonomy, renderAutonomy)) : ''}`,
+  });
+}
+
+const agentLinks = (agents) => agents.map((a) => `<a href="/agents/${esc(a.folder)}">${esc(a.name)}</a>`).join(', ');
+
+function connectorRow(c) {
+  const mark = c.state === 'failed' ? badge('Check', 'warn') : c.state === 'worked' && c.recent ? badge('Works', 'on') : '';
+  return `<div class="row"><div><strong>${esc(c.name)}</strong>${c.app && c.app !== c.name ? ` <span class="muted">${esc(c.app)}</span>` : ''}${mark}
+    ${c.text ? `<div class="${c.state === 'failed' ? 'warn' : 'muted'}">${esc(c.text)}</div>` : ''}
+    <div class="muted">Available to ${agentLinks(c.agents)}</div></div></div>`;
+}
+
+const noRecord = (d, what) => (d.recorded ? '' : `<p class="${d.broken ? 'warn' : 'muted'}">${d.broken ? `Couldn't load ${what} right now.` : `This install doesn't record ${what}.`}</p>`);
+
+function renderConnectors(c) {
+  const failed = c.outside.filter((i) => i.state === 'failed').length;
+  const worked = c.outside.filter((i) => i.state === 'worked' && i.recent).length;
+  const summary = c.recorded && c.outside.length
+    ? `<p>${worked} of ${c.outside.length} worked in the last 7 days${failed ? `, and ${failed} failed on the latest call` : ''}.</p>` : '';
+  return `${noRecord(c, 'when each one last worked')}${summary}
+    ${c.outside.map(connectorRow).join('') || '<p class="muted">Nothing is connected.</p>'}
+    ${c.own.length ? `<details><summary>Its own tools (${c.own.length})</summary>${c.own.map(connectorRow).join('')}</details>` : ''}
+    <p class="muted">"Works" means that a real call went through. A call can also be turned down by one of the agent's own safety rules, and that shows here as not going through.</p>`;
+}
+
+function renderSkills(s) {
+  const row = (k) => `<div class="row"><div><strong>${esc(k.name)}</strong>${k.detail ? `<div>${esc(k.detail)}</div>` : ''}
+    ${s.recorded ? `<div class="muted">${k.opened ? `Last opened ${esc(k.opened)}` : 'Not opened on record'}</div>` : ''}</div></div>`;
+  return `${noRecord(s, 'when each one was last opened')}
+    ${s.agents.map((a) => `<details><summary>${esc(a.name)} (${a.skills.length})</summary>${a.skills.map(row).join('')}</details>`).join('') || '<p class="muted">No skills.</p>'}
+    <p class="muted">A skill is a written how-to that an agent opens when it needs it.${s.since ? ` The record of that starts on ${esc(s.since)}.` : ''}</p>`;
+}
+
+export function renderConnections({ connectors, skills }) {
+  return page({
+    title: 'Connectors and skills',
+    body: `${nav('/connectors')}<h1>Connectors and skills</h1>
+    ${card('What it is connected to', sectionOr(connectors, renderConnectors))}
+    ${card('What it knows how to do', sectionOr(skills, renderSkills))}`,
   });
 }
 

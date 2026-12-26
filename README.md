@@ -168,6 +168,17 @@ is an object with a `name` and any of these optional hooks:
   arguments, may be async, and share the 5-second limit. Without the hook the
   section is left out; a hook that fails shows "Couldn't load right now", never
   a zero.
+- `agentUse` fills the owner's `/connectors` page with what the recorded calls
+  show, and has the same limits. The page says "Works" only where a call that
+  went through is on record, never because a connector is set up. Without the
+  hook the page still lists every connector and skill, and says that nothing
+  is recorded.
+- `connectors` (`{ [service]: app }`) names the outside app behind a service;
+  services left out are folded as the install's own tools. Where only some of a
+  service's tools reach the app, use `{ app, only: ['tool_*'] }`: the other
+  tools' calls then say nothing about whether it works. `skillWords`
+  (`{ [skill]: { name, detail } }`) puts a skill in plain words, in place of
+  the first sentence of its `SKILL.md`.
 
 ```js
 export default {
@@ -191,6 +202,16 @@ export default {
     // What the install does by itself. state: 'on' | 'off' | 'trial' | 'unbuilt'.
     return { items: [{ name: 'Hold a time', detail: '…', state: 'on', limit: 'up to 10 a day', undo: 'Can be undone' }] };
   },
+  async agentUse() {
+    // Names and times only. A time that isn't known is null.
+    return {
+      tools: [{ agentGroupId: 'ag-1', name: 'mcp__google__gcal_list', lastUsed: '…', lastOk: '…', lastFailed: null }],
+      skills: [{ agentGroupId: 'ag-1', name: 'calendar', lastUsed: '…' }],
+      skillsSince: '2026-09-01', // the first day that skill use was recorded
+    };
+  },
+  connectors: { Calendar: 'Google Calendar' },
+  skillWords: { calendar: { name: 'Calendar', detail: 'Adds and moves events' } },
 };
 ```
 

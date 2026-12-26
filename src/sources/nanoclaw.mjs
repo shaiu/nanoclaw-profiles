@@ -27,7 +27,13 @@ export function createNanoclawSource(dbPath) {
         const parsed = JSON.parse(row.mcp_servers);
         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) mcpServers = parsed;
       } catch {}
-      return { assistantName: row.assistant_name ?? null, timezone: row.timezone ?? null, mcpServers };
+      // Which of NanoClaw's shared skills this agent gets: a list of names, or all of them.
+      let skills = 'all';
+      try {
+        const parsed = JSON.parse(row.skills);
+        if (Array.isArray(parsed)) skills = parsed.filter((s) => typeof s === 'string');
+      } catch {}
+      return { assistantName: row.assistant_name ?? null, timezone: row.timezone ?? null, mcpServers, skills };
     },
     getRoles(userId) {
       return all('SELECT role, agent_group_id FROM user_roles WHERE user_id = ?', userId).map((r) => ({ role: r.role, agentGroupId: r.agent_group_id ?? null }));
