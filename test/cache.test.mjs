@@ -19,3 +19,11 @@ test('failures are not cached', async () => {
   await assert.rejects(cache.get('k', () => { throw new Error('boom'); }), /boom/);
   assert.equal(await cache.get('k', () => 'ok'), 'ok');
 });
+
+test('a value that keep refuses is computed again next time', async () => {
+  const cache = createCache();
+  const keep = (v) => v.ok;
+  assert.deepEqual(await cache.get('k', () => ({ ok: false }), { keep }), { ok: false });
+  assert.deepEqual(await cache.get('k', () => ({ ok: true, n: 1 }), { keep }), { ok: true, n: 1 });
+  assert.deepEqual(await cache.get('k', () => ({ ok: true, n: 2 }), { keep }), { ok: true, n: 1 });
+});

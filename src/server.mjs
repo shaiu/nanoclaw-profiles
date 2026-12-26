@@ -63,7 +63,7 @@ export function createApp({ config, sources, plugins, catalogue, verifier, log =
         const chats = await cache.get('chats', () => buildChats(named, ctxBase()));
         return send(req, res, 200, renderChats(chats));
       }
-      const jobs = viewer.isOwner ? await cache.get('jobs', () => buildJobs(named, ctxBase())) : null;
+      const jobs = viewer.isOwner ? await cache.get('jobs', () => buildJobs(named, ctxBase()), { keep: (j) => j.ok && !j.data.missing.length }) : null;
       return send(req, res, 200, renderHome({ viewer, agents, jobs }));
     }
 

@@ -13,7 +13,8 @@ export async function buildJobs(agents, { config, sources, now = new Date(), log
     const timezones = new Map(agents.map((a) => [a.id, agentTimezone(sources.nanoclaw.getContainerConfig(a.id), config)]));
     const recurring = [];
     const once = [];
-    for (const row of await sources.tasks.listAll()) {
+    const { rows, missing } = await sources.tasks.listAll([...byId.keys()], { log });
+    for (const row of rows) {
       const agent = byId.get(row.agentGroupId);
       if (!agent) continue; // a hidden agent's task
       const timezone = timezones.get(agent.id);
@@ -31,7 +32,7 @@ export async function buildJobs(agents, { config, sources, now = new Date(), log
       (oneOff ? once : recurring).push(item);
     }
     const order = (a, b) => Number(a.paused) - Number(b.paused) || a.sortKey - b.sortKey || a.name.localeCompare(b.name);
-    return { recurring: recurring.sort(order), once: once.sort(order), timezone: config.timezone };
+    return { recurring: recurring.sort(order), once: once.sort(order), missing: missing.map((id) => byId.get(id).name), timezone: config.timezone };
   });
 }
 

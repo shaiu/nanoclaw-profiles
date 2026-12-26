@@ -36,7 +36,8 @@ function renderJobRows(items) {
 function renderJobs(jobs) {
   const recurring = card('Jobs', sectionOr(jobs, (j) => (j.recurring.length
     ? `${renderJobRows(j.recurring)}<p class="muted">Soonest first. Times are in ${esc(j.timezone)}.</p>`
-    : '<p class="muted">No scheduled jobs.</p>')));
+    : '<p class="muted">No scheduled jobs.</p>')
+    + (j.missing.length ? `<p class="warn">Couldn't load the jobs of ${esc(j.missing.join(', '))}.</p>` : '')));
   if (!jobs.ok || !jobs.data.once.length) return recurring;
   return `${recurring}<section class="card"><details><summary>One-off reminders (${jobs.data.once.length})</summary>${renderJobRows(jobs.data.once)}</details></section>`;
 }

@@ -68,6 +68,40 @@ test('jobs: an ncl failure is said, not shown as an empty list', async () => {
   assert.ok(renderHome({ agents: [], jobs }).includes("Couldn't load right now"));
 });
 
+// What `ncl` does when one chat file can't be read: the call for everyone fails whole.
+function tasksPerCall(answer, seen = []) {
+  return createTaskSource({ ncl: 'ncl', groupsDir: install.groupsDir, execFileImpl: (f, args, o, cb) => { seen.push(args); cb(...answer(args[2] === '--group' ? args[3] : null)); } });
+}
+const okFrame = (data) => [null, JSON.stringify({ ok: true, data })];
+const badFrame = (message) => [Object.assign(new Error('exit 1'), { code: 1 }), JSON.stringify({ ok: false, error: { message } })];
+
+test('jobs: one unreadable chat file does not hide every job, and the agent it hits is named', async () => {
+  const seen = [];
+  const logged = [];
+  const tasks = tasksPerCall((id) => {
+    if (id === null) return badFrame('file is not a database');
+    if (id === 'ag-dev') return badFrame('database is locked');
+    return okFrame(ROWS.filter((r) => r.agent_group_id === id));
+  }, seen);
+  const jobs = await buildJobs(agents, { config, now, sources: { nanoclaw, tasks }, log: (l) => logged.push(l) });
+  assert.equal(seen.length, 1 + agents.length);
+  assert.deepEqual(jobs.data.recurring.map((j) => j.name), ['School mail', 'House check', 'Morning brief', 'Old report']);
+  assert.deepEqual(jobs.data.missing, ['Dev']);
+  assert.ok(renderHome({ agents: [], jobs }).includes("Couldn't load the jobs of Dev."));
+  assert.ok(logged.some((l) => l.includes('file is not a database')), 'the reason is in the log');
+});
+
+test('jobs: a host that gives no answer is asked once, not once per agent', async () => {
+  for (const [err, reason] of [[new Error('cannot reach NanoClaw host'), /cannot reach/], [Object.assign(new Error('Command failed'), { killed: true }), /did not answer within/]]) {
+    const seen = [];
+    const logged = [];
+    const jobs = await buildJobs(agents, { config, now, sources: { nanoclaw, tasks: tasksPerCall(() => [err, ''], seen) }, log: (l) => logged.push(l) });
+    assert.deepEqual(jobs, { ok: false });
+    assert.equal(seen.length, 1);
+    assert.match(logged.join(), reason);
+  }
+});
+
 test('home for an owner: counts, running badge, jobs and folded reminders', async () => {
   const jobs = await buildJobs(agents, { config, now, sources: { nanoclaw, tasks: tasksFrom({ ok: true, data: ROWS }) } });
   const html = renderHome({ agents: [{ folder: 'main', name: 'Main', running: true }, { folder: 'home', name: 'Home', running: false }], jobs });
