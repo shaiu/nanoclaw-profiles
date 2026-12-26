@@ -67,6 +67,6 @@ test('unknown email is null', () => {
 });
 
 test('container config parsing', () => {
-  assert.deepEqual(nanoclaw.getContainerConfig('ag-home'), { assistantName: null, timezone: null, mcpServers: {} });
+  assert.deepEqual(nanoclaw.getContainerConfig('ag-home'), { assistantName: null, timezone: null, mcpServers: {}, skills: 'all' });
   assert.equal(nanoclaw.getContainerConfig('missing'), null);
 });
