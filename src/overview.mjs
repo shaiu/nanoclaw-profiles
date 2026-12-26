@@ -8,12 +8,16 @@ import { describeRoutine, humanizeTaskId } from './present/schedule.mjs';
 const INSTALL = { folder: 'install' };
 
 export async function buildJobs(agents, { config, sources, now = new Date(), log = () => {} }) {
-  return section('jobs', INSTALL, log, async () => {
+  let restarting = false;
+  const jobs = await section('jobs', INSTALL, log, async () => {
     const byId = new Map(agents.map((a) => [a.id, a]));
     const timezones = new Map(agents.map((a) => [a.id, agentTimezone(sources.nanoclaw.getContainerConfig(a.id), config)]));
     const recurring = [];
     const once = [];
-    const { rows, missing } = await sources.tasks.listAll([...byId.keys()], { log });
+    const { rows, missing } = await sources.tasks.listAll([...byId.keys()], { log }).catch((err) => {
+      restarting = Boolean(err.unreachable);
+      throw err;
+    });
     for (const row of rows) {
       const agent = byId.get(row.agentGroupId);
       if (!agent) continue; // a hidden agent's task
@@ -34,6 +38,7 @@ export async function buildJobs(agents, { config, sources, now = new Date(), log
     const order = (a, b) => Number(a.paused) - Number(b.paused) || a.sortKey - b.sortKey || a.name.localeCompare(b.name);
     return { recurring: recurring.sort(order), once: once.sort(order), missing: missing.map((id) => byId.get(id).name), timezone: config.timezone };
   });
+  return restarting ? { ...jobs, restarting } : jobs;
 }
 
 // A hook that exists and answers nothing has failed (callHook logs it and moves on), and the page

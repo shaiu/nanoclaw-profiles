@@ -33,13 +33,13 @@ ul.plain{padding-left:18px;margin:4px 0}
 pre{white-space:pre-wrap;font-size:.85rem;background:var(--bg);padding:12px;border-radius:8px}
 `;
 
-export function page({ title, body }) {
+export function page({ title, body, refreshSeconds = null }) {
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(title)}</title>
+${refreshSeconds ? `<meta http-equiv="refresh" content="${Number(refreshSeconds)}">\n` : ''}<title>${esc(title)}</title>
 <style>${CSS}</style>
 </head>
 <body><main>

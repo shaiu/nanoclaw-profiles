@@ -92,7 +92,7 @@ test('jobs: one unreadable chat file does not hide every job, and the agent it h
 });
 
 test('jobs: a host that gives no answer is asked once, not once per agent', async () => {
-  for (const [err, reason] of [[new Error('cannot reach NanoClaw host'), /cannot reach/], [Object.assign(new Error('Command failed'), { killed: true }), /did not answer within/]]) {
+  for (const [err, reason] of [[new Error('spawn ncl EACCES'), /EACCES/], [Object.assign(new Error('Command failed'), { killed: true }), /did not answer within/]]) {
     const seen = [];
     const logged = [];
     const jobs = await buildJobs(agents, { config, now, sources: { nanoclaw, tasks: tasksPerCall(() => [err, ''], seen) }, log: (l) => logged.push(l) });
@@ -100,6 +100,20 @@ test('jobs: a host that gives no answer is asked once, not once per agent', asyn
     assert.equal(seen.length, 1);
     assert.match(logged.join(), reason);
   }
+});
+
+test('jobs: while NanoClaw restarts the card says so and the page tries again by itself', async () => {
+  for (const said of ['ncl: cannot reach NanoClaw host (connect ENOENT /x/ncl.sock).', 'ncl: transport error: host closed connection before sending response']) {
+    const seen = [];
+    const jobs = await buildJobs(agents, { config, now, sources: { nanoclaw, tasks: tasksPerCall(() => [new Error('Command failed: ncl'), '', said], seen) } });
+    assert.deepEqual(jobs, { ok: false, restarting: true });
+    assert.equal(seen.length, 1);
+    const html = renderHome({ agents: [], jobs });
+    assert.ok(html.includes('Your agents are restarting'));
+    assert.ok(html.includes('<meta http-equiv="refresh" content="20">'));
+    assert.ok(!html.includes('/x/ncl.sock'));
+  }
+  assert.ok(!renderHome({ agents: [], jobs: { ok: false } }).includes('http-equiv="refresh"'), 'any other failure does not reload');
 });
 
 test('home for an owner: counts, running badge, jobs and folded reminders', async () => {

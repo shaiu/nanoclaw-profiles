@@ -16,9 +16,13 @@ export function lastLogLine(groupsDir, folder, rel) {
 export function createTaskSource({ ncl, groupsDir, execFileImpl = execFile, timeoutMs = 5000 }) {
   const run = (args) =>
     new Promise((resolve, reject) => {
-      execFileImpl(ncl, args, { timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024 }, (err, stdout) => {
+      execFileImpl(ncl, args, { timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024 }, (err, stdout, stderr) => {
         if (err?.killed) return reject(new Error(`ncl did not answer within ${timeoutMs} ms`));
-        if (err && !stdout) return reject(err);
+        if (err && !stdout) {
+          // What `ncl` prints when NanoClaw is stopped, or stops during the call: usually a restart.
+          err.unreachable = /cannot reach NanoClaw host|host closed connection/.test(`${stderr ?? ''}\n${err.message}`);
+          return reject(err);
+        }
         try {
           resolve(JSON.parse(stdout));
         } catch (parseErr) {
