@@ -19,7 +19,8 @@ Owners also get an overview of the whole install:
 
 - **Agents and jobs** (the front page) — every agent, which ones are running
   now, every scheduled job in one list (soonest first) with failed runs
-  marked, and one-off reminders folded up below.
+  marked, and one-off reminders folded up below. While NanoClaw restarts, the
+  list says so and the page reloads itself.
 - **Chats and permissions** (`/chats`) — which agent answers in which chat and
   when, plus, if a plugin provides them, the groups that are only read and the
   things the install may do without asking. It shows switches; it can't change
@@ -35,7 +36,8 @@ agent's full instructions.
 - A NanoClaw v2 install. Most data comes from reading its SQLite database,
   group folders and Claude transcript files directly. The **Routines**
   section is the exception: it runs `ncl tasks list --group <id> --json`
-  (and the owner's front page runs `ncl tasks list --json` once for all agents)
+  (and the owner's front page runs `ncl tasks list --json` once for all agents,
+  falling back to one call per agent if that one fails)
   (`bin/ncl` inside the NanoClaw install, which shells out to
   `pnpm exec tsx …` over NanoClaw's local socket), so the NanoClaw service
   itself must be running, and `pnpm` must be on the **PATH of the account

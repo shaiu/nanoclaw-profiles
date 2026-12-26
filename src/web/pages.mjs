@@ -33,10 +33,14 @@ function renderJobRows(items) {
     </div></div>`).join('');
 }
 
+const RETRY_SECONDS = 20;
+
 function renderJobs(jobs) {
+  if (jobs.restarting) return card('Jobs', `<p class="muted">Your agents are restarting, or NanoClaw is stopped. This page tries again by itself every ${RETRY_SECONDS} seconds.</p>`);
   const recurring = card('Jobs', sectionOr(jobs, (j) => (j.recurring.length
     ? `${renderJobRows(j.recurring)}<p class="muted">Soonest first. Times are in ${esc(j.timezone)}.</p>`
-    : '<p class="muted">No scheduled jobs.</p>')));
+    : '<p class="muted">No scheduled jobs.</p>')
+    + (j.missing.length ? `<p class="warn">Couldn't load the jobs of ${esc(j.missing.join(', '))}.</p>` : '')));
   if (!jobs.ok || !jobs.data.once.length) return recurring;
   return `${recurring}<section class="card"><details><summary>One-off reminders (${jobs.data.once.length})</summary>${renderJobRows(jobs.data.once)}</details></section>`;
 }
@@ -62,6 +66,7 @@ export function renderHome({ agents, jobs = null }) {
     </a>`).join('');
   return page({
     title: 'Your agents',
+    refreshSeconds: jobs?.restarting ? RETRY_SECONDS : null,
     body: `${jobs ? nav('/') : ''}<h1>Your agents</h1>${jobs ? overviewLine(agents, jobs) : ''}<div class="grid">${items}</div>${jobs ? `<div id="jobs">${renderJobs(jobs)}</div>` : ''}`,
   });
 }
