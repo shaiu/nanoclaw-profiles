@@ -20,7 +20,7 @@ const badge = (text, tone = '') => `<span class="badge${tone ? ` ${tone}` : ''}"
 
 function nav(current) {
   const link = (href, label) => (href === current ? `<strong>${label}</strong>` : `<a href="${href}">${label}</a>`);
-  return `<nav>${link('/', 'Agents and jobs')}${link('/chats', 'Chats and permissions')}${link('/connectors', 'Connectors and skills')}</nav>`;
+  return `<nav>${link('/', 'Agents and jobs')}${link('/today', 'Today')}${link('/chats', 'Chats and permissions')}${link('/connectors', 'Connectors and skills')}</nav>`;
 }
 
 function renderJobRows(items) {
@@ -126,7 +126,7 @@ function renderConnectors(c) {
   return `${noRecord(c, 'when each one last worked')}${summary}
     ${c.outside.map(connectorRow).join('') || '<p class="muted">Nothing is connected.</p>'}
     ${c.own.length ? `<details><summary>Its own tools (${c.own.length})</summary>${c.own.map(connectorRow).join('')}</details>` : ''}
-    <p class="muted">"Works" means that a real call went through. A call can also be turned down by one of the agent's own safety rules, and that shows here as not going through.</p>`;
+    <p class="muted">"Works" means that the last call came back without an error. A call that didn't go through isn't always an outage: the app, or one of the agent's own safety rules, may have turned the request down.</p>`;
 }
 
 function renderSkills(s) {
@@ -144,6 +144,32 @@ export function renderConnections({ connectors, skills }) {
     ${card('What it is connected to', sectionOr(connectors, renderConnectors))}
     ${card('What it knows how to do', sectionOr(skills, renderSkills))}`,
   });
+}
+
+const TODAY_TITLES = { done: ['What it did', 'Nothing yet today.'], asked: ['What it asked, and what you answered', 'No questions today.'], problems: ['What went wrong', 'Nothing on record today.'] };
+
+function renderCounts(items, empty) {
+  if (!items.length) return `<p class="muted">${empty}</p>`;
+  return items.map((i) => `<div class="row"><div><strong>${esc(i.name)}</strong>${i.count > 1 ? badge(`${i.count} times`) : ''}${i.last ? `<div class="muted">${i.count > 1 ? 'Last ' : ''}${esc(i.last)}</div>` : ''}</div></div>`).join('');
+}
+
+function renderHealth(h) {
+  const bad = h.bad.map((b) => `<div class="row"><div><strong>${esc(b.name)}</strong>${badge('Check', 'warn')}<div class="warn">${esc(b.text)}</div></div></div>`).join('');
+  const summary = h.bad.length ? `${h.bad.length} of ${h.total} watched parts need a look.` : `${h.total === 1 ? 'The one watched part works' : `All ${h.total} watched parts work`}.`;
+  return `<p>${esc(summary)} <span class="muted">Checked ${esc(h.checked)}.</span></p>${bad}`;
+}
+
+export function renderToday(t) {
+  const d = t.ok ? t.data : null;
+  const body = !t.ok ? card('Today', UNAVAILABLE)
+    : !d ? card('Today', `<p class="muted">This install doesn't record what its agents do.</p>`)
+      : `${d.health ? card('Is it working?', renderHealth(d.health)) : ''}
+    ${Object.entries(TODAY_TITLES).map(([kind, [title, empty]]) => card(title, renderCounts(d.today[kind], empty))).join('')}
+    ${card('The six days before', d.earlier.map((day) => `<details><summary>${esc(day.label)} <span class="muted">${day.totals.done} done, ${day.totals.asked} asked, ${day.totals.problems} went wrong</span></summary>
+      ${Object.entries(TODAY_TITLES).filter(([kind]) => day[kind].length).map(([kind, [title]]) => `<h3>${title}</h3>${renderCounts(day[kind], '')}`).join('') || '<p class="muted">Nothing on record.</p>'}</details>`).join(''))}
+    ${d.link && /^https:\/\//.test(d.link.url) ? `<p><a href="${esc(d.link.url)}" rel="noreferrer">${esc(d.link.label)}</a></p>` : ''}
+    <p class="muted">Counts only. No message is stored for this page or shown on it.</p>`;
+  return page({ title: 'Today', body: `${nav('/today')}<h1>Today${d ? ` <span class="muted">${esc(d.today.label)}</span>` : ''}</h1>${body}` });
 }
 
 function renderIdentity(p) {

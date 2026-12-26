@@ -122,6 +122,11 @@ test('jobs, /chats and /connectors are for the owner only', async () => {
   assert.ok(!spouse.includes('<h2>Jobs</h2>') && !spouse.includes('/chats'));
   assert.equal((await get('/chats', 'spouse@x.com')).status, 404);
   assert.equal((await get('/chats')).status, 403);
+  const today = await get('/today', 'owner@x.com');
+  assert.equal(today.status, 200);
+  assert.ok((await today.text()).includes("doesn't record what its agents do"));
+  assert.equal((await get('/today', 'spouse@x.com')).status, 404);
+  assert.equal((await get('/today')).status, 403);
   const connectors = await get('/connectors', 'owner@x.com');
   assert.equal(connectors.status, 200);
   assert.ok((await connectors.text()).includes('What it is connected to'));
