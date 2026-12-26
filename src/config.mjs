@@ -70,6 +70,7 @@ export function validateConfig(raw, baseDir) {
     dbPath: path.join(nanoclawDir, 'data', 'v2.db'),
     sessionsDir: path.join(nanoclawDir, 'data', 'v2-sessions'),
     groupsDir: path.join(nanoclawDir, 'groups'),
+    sharedSkillsDir: path.join(nanoclawDir, 'container', 'skills'),
     ncl: cfg.ncl ? path.resolve(baseDir, cfg.ncl) : path.join(nanoclawDir, 'bin', 'ncl'),
     nclTimeoutMs,
     timezone,
