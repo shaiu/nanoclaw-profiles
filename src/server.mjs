@@ -7,8 +7,9 @@ import { resolveViewer } from './identity.mjs';
 import { buildProfile, buildSummary, computeInstallServices } from './profile.mjs';
 import { buildChats, buildJobs } from './overview.mjs';
 import { buildConnections } from './connections.mjs';
+import { buildToday } from './today.mjs';
 import { resolveIconPath } from './sources/card.mjs';
-import { renderChats, renderConnections, renderHome, renderMessage, renderProfile } from './web/pages.mjs';
+import { renderChats, renderConnections, renderHome, renderMessage, renderProfile, renderToday } from './web/pages.mjs';
 
 export const SECURITY_HEADERS = {
   'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
@@ -54,6 +55,10 @@ export function createApp({ config, sources, plugins, catalogue, verifier, log =
     // have none. Their list page below will just render an empty grid.
     if (!viewer || viewer.reachable.length === 0) {
       return send(req, res, 200, renderMessage({ title: 'No agents yet', message: "You don't have any agents here yet. Ask the person who set this up to add you." }));
+    }
+
+    if (url.pathname === '/today' && viewer.isOwner) {
+      return send(req, res, 200, renderToday(await cache.get('today', () => buildToday(ctxBase()), { keep: (t) => t.ok })));
     }
 
     // The jobs, chats, switches, connectors and skills cover the whole install, so only an owner

@@ -173,6 +173,9 @@ is an object with a `name` and any of these optional hooks:
   went through is on record, never because a connector is set up. Without the
   hook the page still lists every connector and skill, and says that nothing
   is recorded.
+- `today` fills the owner's `/today` page: per day, what was done, what was asked
+  and what went wrong, as counts in words the plugin chooses, and whether the
+  parts it watches work. It gets the days to cover and has the same limits.
 - `connectors` (`{ [service]: app }`) names the outside app behind a service;
   services left out are folded as the install's own tools. Where only some of a
   service's tools reach the app, use `{ app, only: ['tool_*'] }`: the other
@@ -208,6 +211,14 @@ export default {
       tools: [{ agentGroupId: 'ag-1', name: 'mcp__google__gcal_list', lastUsed: '…', lastOk: '…', lastFailed: null }],
       skills: [{ agentGroupId: 'ag-1', name: 'calendar', lastUsed: '…' }],
       skillsSince: '2026-09-01', // the first day that skill use was recorded
+    };
+  },
+  async today({ days, timezone }) {
+    // Words, counts and times, never a message. `days` is oldest first, as YYYY-MM-DD.
+    return {
+      days: [{ date: days.at(-1), done: [{ name: 'Filed an invoice', count: 2, last: '…' }], asked: [], problems: [] }],
+      health: [{ name: 'Server check', ok: true, checkedAt: '…', lateAfterMinutes: 60 }], // lateAfterMinutes is optional
+      link: { label: 'What it saved you', url: 'https://…' }, // optional
     };
   },
   connectors: { Calendar: 'Google Calendar' },
